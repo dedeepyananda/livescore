@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SportyLive Pro — Live Scores Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#07101d; --panel:#0c182b; --card:#0f1f3a; --text:#eaf2ff; --muted:#9fb5d9;
+      --a:#00d2ff; --b:#ff2e7e; --c:#ffd166; --win:#25d366; --lose:#ff5a5f; --glass:rgba(255,255,255,.06);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font-family:Outfit,system-ui,Segoe UI,Roboto; color:var(--text);
+      background:
+        radial-gradient(900px 600px at 10% -10%, rgba(0,210,255,.18), transparent 55%),
+        radial-gradient(800px 600px at 110% -10%, rgba(255,46,126,.15), transparent 55%),
+        #07101d;
+      overflow-x:hidden;
+    }
+
+    /* Header */
+    header{position:sticky; top:0; z-index:50; backdrop-filter:blur(10px);
+      background:linear-gradient(180deg, rgba(7,16,29,.85), rgba(7,16,29,.55));
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .container{max-width:1200px; margin:0 auto; padding:14px 18px}
+    .row{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+    .brand{display:flex; align-items:center; gap:10px; font-weight:900; letter-spacing:.4px}
+    .logo{width:36px; height:36px; border-radius:12px; background:conic-gradient(from 180deg, var(--a), var(--b), var(--c)); box-shadow:0 6px 24px rgba(0,210,255,.35)}
+    .brand span{font-size:20px}
+    .search{flex:1; display:flex; align-items:center; gap:8px}
+    .search input{width:100%; padding:12px 14px; border-radius:14px; background:var(--glass); color:var(--text);
+      border:1px solid rgba(255,255,255,.08); outline:none}
+    .btn{padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.08);
+      background:linear-gradient(180deg,#152a4f,#10213f); color:var(--text); cursor:pointer;
+      transition:transform .15s, box-shadow .2s}
+    .btn:hover{transform:translateY(-1px); box-shadow:0 10px 20px rgba(0,0,0,.25), 0 0 0 2px rgba(0,210,255,.15) inset}
+
+    /* Tabs */
+    .tabs{display:flex; gap:8px; overflow:auto; padding:8px 0; scrollbar-width:none}
+    .tabs::-webkit-scrollbar{display:none}
+    .tab{white-space:nowrap; padding:9px 13px; border-radius:999px; background:#11254a; color:#cfe0ff; border:1px solid rgba(255,255,255,.06); cursor:pointer; font-weight:700}
+    .tab.active{color:#07101d; background:linear-gradient(90deg,var(--a),var(--b)); box-shadow:0 6px 16px rgba(0,210,255,.3)}
+
+    .subtabs{display:flex; gap:10px; padding:10px 2px}
+    .subtab{padding:8px 12px; border-radius:12px; background:var(--glass); border:1px solid rgba(255,255,255,.06); color:#cde0ff; cursor:pointer}
+    .subtab.active{background:linear-gradient(180deg,#243b6a,#1a2f58); color:var(--text)}
+
+    /* Layout */
+    .grid{display:grid; gap:14px; padding:14px 0 40px; grid-template-columns:repeat(12,1fr)}
+    .col-main{grid-column:span 12}
+    .col-side{grid-column:span 12}
+    @media(min-width:980px){ .col-main{grid-column:span 8} .col-side{grid-column:span 4} }
+
+    /* Cards */
+    .card{position:relative; background:linear-gradient(180deg,#0d1b34,#0a1528); border:1px solid rgba(255,255,255,.06); border-radius:18px; overflow:hidden}
+    .card::before{content:""; position:absolute; inset:-1px; background:
+      radial-gradient(380px 140px at -5% -5%, rgba(0,210,255,.18), transparent 40%),
+      radial-gradient(380px 140px at 105% -5%, rgba(255,46,126,.18), transparent 40%);
+      filter:blur(8px); z-index:0}
+    .card-inner{position:relative; z-index:1; padding:14px; display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:center}
+    .team{display:grid; grid-template-columns:50px auto; gap:10px; align-items:center}
+    .team .logo{width:50px; height:50px; border-radius:14px; background:linear-gradient(135deg,#1c2f5a,#0d1834); display:grid; place-items:center; font-weight:900; color:#dcecfe; border:1px solid rgba(255,255,255,.06)}
+    .team .name{font-weight:800}
+    .team .meta{font-size:12px; color:var(--muted)}
+    .score{font-size:32px; font-weight:900; letter-spacing:1px}
+    .status{font-size:12px; color:#a9c6ef}
+    .vs{text-align:center}
+    .tag{position:absolute; bottom:8px; right:8px; font-size:11px; padding:6px 8px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:#c9dbff}
+    .badges{position:absolute; top:8px; left:8px; display:flex; gap:6px}
+    .champagne{padding:6px 8px; border-radius:999px; background:linear-gradient(90deg,#2a2217,#3c2c1d); border:1px solid rgba(255,217,150,.35); color:#ffd892; font-weight:600; display:flex; align-items:center; gap:6px; box-shadow:0 4px 10px rgba(0,0,0,.15)}
+    .champagne::before{content:"🥂"}
+
+    /* Winner/Loser */
+    .winner{outline:2px solid rgba(37,211,102,.65); box-shadow:0 0 0 4px rgba(37,211,102,.15) inset, 0 12px 24px rgba(37,211,102,.15)}
+    .loser{opacity:.85; filter:saturate(.85)}
+
+    /* Trophy */
+    .trophy{position:absolute; left:50%; transform:translateX(-50%); top:-80px; width:120px; height:120px; opacity:0; pointer-events:none}
+    .trophy.active{animation:dropIn .9s ease-out forwards, wobble 2.8s ease-in-out .9s infinite}
+    @keyframes dropIn{from{transform:translate(-50%,-120px) scale(.8); opacity:0} to{transform:translate(-50%,0) scale(1); opacity:1}}
+    @keyframes wobble{0%,100%{transform:translate(-50%,0) rotate(0)}50%{transform:translate(-50%,4px) rotate(2deg)}}
+
+    /* Panels */
+    .panel{position:sticky; top:90px; border-radius:18px; border:1px solid rgba(255,255,255,.06); background:linear-gradient(180deg,#0d1b34,#0a1528); overflow:hidden}
+    .panel h3{margin:0; padding:14px; border-bottom:1px solid rgba(255,255,255,.06); background:rgba(255,255,255,.02)}
+    .panel .content{padding:14px}
+    .list{display:flex; flex-direction:column; gap:10px}
+
+    /* Audience switch */
+    .audience{display:flex; align-items:center; gap:10px; padding:12px 14px; border-top:1px solid rgba(255,255,255,.06); background:rgba(255,255,255,.02)}
+    .switch{position:relative; width:44px; height:24px; background:#182c52; border-radius:999px; border:1px solid rgba(255,255,255,.08); cursor:pointer}
+    .switch .dot{position:absolute; top:2px; left:2px; width:20px; height:20px; background:linear-gradient(180deg,#2b3b6a,#1a2546); border-radius:999px; transition:left .2s}
+    .switch.active{background:linear-gradient(90deg,var(--a),var(--b))}
+    .switch.active .dot{left:22px}
+
+    /* Confetti canvas */
+    #confetti{position:fixed; inset:0; pointer-events:none; z-index:1000}
+
+    /* Micro UX */
+    .fade-in{animation:fade .35s ease both}
+    @keyframes fade{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+
+    footer{opacity:.8; font-size:12px; text-align:center; padding:40px 0}
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <audio id="crowd" loop preload="auto">
+    <source src="https://cdn.pixabay.com/download/audio/2025/07/24/audio_545957a6a0.mp3?filename=crowd-cheering-379666.mp3" type="audio/mpeg">
+  </audio>
+
+  <header>
+    <div class="container row">
+      <div class="brand"><div class="logo"></div><span>SportyLive Pro</span></div>
+      <div class="search"><input id="searchInput" type="search" placeholder="Search teams, leagues, players…" /></div>
+      <button id="refreshBtn" class="btn">Refresh</button>
+      <div class="tabs" id="sportTabs"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="subtabs" id="stateTabs"></div>
+    <div class="grid">
+      <section class="col-main" id="cards"></section>
+      <aside class="col-side">
+        <div class="panel">
+          <h3>Live Predictions</h3>
+          <div class="content" id="predictions"></div>
+          <div class="audience"><div style="flex:1">Audience ambience</div><div id="audSwitch" class="switch"><div class="dot"></div></div></div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <h3>Highlights</h3>
+          <div class="content list" id="highlights"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <footer>Colorful • Sporty • Smooth — Firebase + Live API + Confetti + Trophy</footer>
+
+  <template id="cardTpl">
+    <article class="card fade-in">
+     <!-- <div class="badges"><span class="champagne">Champagne</span></div>
+      <img class="trophy" alt="trophy" src="https://raw.githubusercontent.com/encharm/Font-Awesome-SVG-PNG/master/black/png/128/trophy.png"/>-->
+      <div class="card-inner">
+        <div class="team teamA">
+          <div class="logo">A</div>
+          <div>
+            <div class="name">Team A</div>
+            <div class="meta player">Top Scorer • 27 yrs</div>
+          </div>
+        </div>
+        <div class="vs">
+          <div class="score">0 — 0</div>
+          <div class="status">00:00</div>
+        </div>
+        <div class="team teamB">
+          <div class="logo">B</div>
+          <div>
+            <div class="name">Team B</div>
+            <div class="meta player">Captain • 29 yrs</div>
+          </div>
+        </div>
+      </div>
+      <div class="tag">League • Venue</div>
+    </article>
+  </template>
+
+  <script type="module">
+    /* =========================
+       Firebase (your config)
+       ========================= */
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-analytics.js";
+    import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDgtpQ-wSF2M8R8DE_KODyAUPBDe4Sw6J8",
+      authDomain: "buzz2-ba253.firebaseapp.com",
+      projectId: "buzz2-ba253",
+      storageBucket: "buzz2-ba253.firebasestorage.app",
+      messagingSenderId: "314268243797",
+      appId: "1:314268243797:web:1f11621d4d04d5300681dc",
+      measurementId: "G-S2J1RC9QZL"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const db = getFirestore(app);
+
+    /* =========================
+       Config – Live Score API adapter
+       ========================= */
+    const CONFIG = {
+      DEMO_MODE: true, // set false once you wire a real provider
+      API_BASE: 'https://example-scores-api.com/v1', // replace with real provider
+      API_KEY: 'YOUR_API_KEY',
+      HIGHLIGHTS_API: 'https://www.scorebat.com/video-api/v3/' // free highlights (football)
+    };
+
+    const SPORTS = [
+      { id:'all', name:'All Sports' },
+      { id:'football', name:'Football' },
+      { id:'cricket', name:'Cricket' },
+      { id:'basketball', name:'Basketball' },
+      { id:'tennis', name:'Tennis' },
+      { id:'volleyball', name:'Volleyball' },
+      { id:'hockey', name:'Hockey' },
+      { id:'esports', name:'Esports' },
+    ];
+
+    const STATES = [
+      { id:'live', name:'Live' },
+      { id:'upcoming', name:'Upcoming' },
+      { id:'completed', name:'Completed' }
+    ];
+
+    /* =========================
+       DOM refs
+       ========================= */
+    const $ = s => document.querySelector(s);
+    const sportTabs = $('#sportTabs');
+    const stateTabs = $('#stateTabs');
+    const cards = $('#cards');
+    const highlightsEl = $('#highlights');
+    const predictionsEl = $('#predictions');
+    const confettiCanvas = $('#confetti');
+    const crowd = $('#crowd');
+
+    /* =========================
+       State
+       ========================= */
+    let currentSport = 'all';
+    let currentState = 'live';
+    let allMatches = [];
+
+    /* =========================
+       UI Builders
+       ========================= */
+    function buildTabs(){
+      sportTabs.innerHTML = '';
+      SPORTS.forEach(s => {
+        const el = document.createElement('button');
+        el.className = 'tab' + (s.id===currentSport?' active':'');
+        el.textContent = s.name;
+        el.onclick = () => { currentSport = s.id; render(); saveViewEvent('sport', s.id); };
+        sportTabs.appendChild(el);
+      });
+
+      stateTabs.innerHTML = '';
+      STATES.forEach(st => {
+        const el = document.createElement('button');
+        el.className = 'subtab' + (st.id===currentState?' active':'');
+        el.textContent = st.name;
+        el.onclick = () => { currentState = st.id; render(); saveViewEvent('state', st.id); };
+        stateTabs.appendChild(el);
+      });
+    }
+
+    function createCard(m){
+      const tpl = document.getElementById('cardTpl');
+      const node = tpl.content.firstElementChild.cloneNode(true);
+
+      const setTeam = (side, t) => {
+        const root = node.querySelector('.'+side);
+        root.querySelector('.logo').textContent = (t.abbr||t.name||'?').slice(0,2).toUpperCase();
+        root.querySelector('.name').textContent = t.name;
+        root.querySelector('.player').textContent = t.star ? `${t.star.name} • ${t.star.role}` : '—';
+      };
+
+      setTeam('teamA', m.home);
+      setTeam('teamB', m.away);
+      node.querySelector('.score').textContent = `${m.score.home} — ${m.score.away}`;
+      node.querySelector('.status').textContent = m.displayTime;
+      node.querySelector('.tag').textContent = `${m.league} • ${m.venue}`;
+
+      // Winner effects
+      if(m.winner){
+        const winSide = m.winner === 'home' ? '.teamA' : '.teamB';
+        const loseSide = m.winner === 'home' ? '.teamB' : '.teamA';
+        node.querySelector(winSide).closest('.card').classList?.add('winner');
+        node.querySelector(loseSide).closest('.card').classList?.add('loser');
+        const trophy = node.querySelector('.trophy');
+        requestAnimationFrame(()=>trophy.classList.add('active'));
+        launchConfetti();
+      }
+
+      // Click: quick prediction vote stored in Firebase
+      node.addEventListener('click', async ()=>{
+        await addDoc(collection(db, 'predictions'), {
+          matchId: m.id, pick: m.home.name, createdAt: serverTimestamp()
+        });
+        toast(`Prediction saved for ${m.home.name}`);
+      });
+
+      return node;
+    }
+
+    function render(){
+      const filtered = allMatches.filter(m =>
+        (currentSport==='all' || m.sport===currentSport) && m.state===currentState
+      );
+      cards.innerHTML = '';
+      filtered.forEach(m => cards.appendChild(createCard(m)));
+    }
+
+    /* =========================
+       Live API adapter (demo or real)
+       ========================= */
+    async function fetchMatches(){
+      if(CONFIG.DEMO_MODE){
+        allMatches = demoMatches();
+        render();
+        return;
+      }
+      // Example pattern—adapt route/shape to your provider
+      const url = `${CONFIG.API_BASE}/matches?key=${CONFIG.API_KEY}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      allMatches = data.matches.map(mapProviderMatch);
+      render();
+    }
+
+    function mapProviderMatch(x){
+      // Normalize your provider fields here
+      return {
+        id: x.id,
+        sport: (x.sport||'football').toLowerCase(),
+        league: x.competition?.name || 'League',
+        venue: x.venue || '—',
+        state: x.status==='LIVE'?'live':x.status==='FINISHED'?'completed':'upcoming',
+        displayTime: x.minute?`${x.minute}'`:(x.kickoff||x.time||'TBD'),
+        score: { home: x.home?.score ?? 0, away: x.away?.score ?? 0 },
+        home: { name: x.home?.name || 'Home', abbr: x.home?.abbr, star: x.home?.star||null },
+        away: { name: x.away?.name || 'Away', abbr: x.away?.abbr, star: x.away?.star||null },
+        winner: x.winner||null
+      };
+    }
+
+    /* =========================
+       Demo generator (indoor & outdoor)
+       ========================= */
+    function demoMatches(){
+      const base = [
+        ['football','Premier League','Wembley'],
+        ['cricket','IPL','Wankhede'],
+        ['basketball','NBA','Madison Square Garden'],
+        ['tennis','ATP 1000','Center Court'],
+        ['volleyball','Nations League','Spodek'],
+        ['hockey','NHL','Scotiabank'],
+        ['esports','Valorant Masters','LAN Arena']
+      ];
+      const now = Date.now();
+      const rand = (a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+      const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+      return base.flatMap(([sport,league,venue],i)=>{
+        const name = s=>({name:s, abbr:s.split(' ').map(x=>x[0]).join('').slice(0,2), star:{name:pick(['Alex','Jordan','Priya','Rohan','Mia','Chen']), role:pick(['Captain','Striker','MVP','All-rounder'])}});
+        const mk = (state)=>{
+          const h=name(pick(['Lions','Tigers','Falcons','Warriors','Royals','Titans','Mavericks']));
+          const a=name(pick(['Raptors','Knights','United','Giants','Panthers','Dynamo','Heat']));
+          const sh = rand(0,5), sa = rand(0,5);
+          const winner = state==='completed' ? (sh===sa?null:(sh>sa?'home':'away')) : null;
+          const displayTime = state==='live'?`${rand(1,89)}'`:(state==='upcoming'?new Date(now+rand(1,8)*3600e3).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}):'FT');
+          return { id: crypto.randomUUID(), sport, league, venue, state, displayTime, score:{home:sh,away:sa}, home:h, away:a, winner };
+        };
+        return [mk('live'), mk('upcoming'), mk('completed')];
+      });
+    }
+
+    /* =========================
+       Highlights (Scorebat football)
+       ========================= */
+    async function loadHighlights(){
+      try{
+        const res = await fetch(CONFIG.HIGHLIGHTS_API);
+        const { response } = await res.json();
+        highlightsEl.innerHTML = '';
+        response.slice(0,6).forEach(h=>{
+          const item = document.createElement('a');
+          item.href = h.matchviewUrl; item.target = '_blank';
+          item.className='card';
+          item.innerHTML = `<div class="card-inner" style="grid-template-columns:80px 1fr">\
+            <img src="${h.thumbnail}" alt="thumb" style="width:80px;height:60px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.08)"/>\
+            <div><div style="font-weight:800">${h.title}</div><div class="meta">${new Date(h.date).toLocaleString()}</div></div>`;
+          highlightsEl.appendChild(item);
+        });
+      }catch(e){
+        highlightsEl.textContent = 'Highlights unavailable (CORS or network)';
+      }
+    }
+
+    /* =========================
+       Predictions panel (top picks from Firestore)
+       ========================= */
+    async function loadPredictions(){
+      const q = query(collection(db,'predictions'), orderBy('createdAt','desc'));
+      const snap = await getDocs(q);
+      const items = [];
+      snap.forEach(d=> items.push(d.data()));
+      predictionsEl.innerHTML = items.slice(0,8).map(p=>`<div class="fade-in" style="display:flex;justify-content:space-between;gap:8px;padding:10px;border:1px solid rgba(255,255,255,.06);border-radius:12px;background:rgba(255,255,255,.03)">
+        <span>Match ${String(p.matchId).slice(0,6)}…</span>
+        <strong>${p.pick}</strong>
+      </div>`).join('') || '<div class="meta">No predictions yet. Click a match card to add one.</div>';
+    }
+
+    /* =========================
+       Confetti (tiny impl)
+       ========================= */
+    const ctx = confettiCanvas.getContext('2d');
+    let confetti = [];
+    function launchConfetti(){
+      const W=confettiCanvas.width=innerWidth, H=confettiCanvas.height=innerHeight;
+      for(let i=0;i<120;i++) confetti.push({x:Math.random()*W, y:-10, v:2+Math.random()*3, s:4+Math.random()*6, r:Math.random()*360});
+      if(!animating) animateConfetti();
+    }
+    let animating=false; function animateConfetti(){ animating=true; const W=confettiCanvas.width=innerWidth, H=confettiCanvas.height=innerHeight; ctx.clearRect(0,0,W,H);
+      confetti.forEach(p=>{ p.y+=p.v; p.r+=3; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r*Math.PI/180); ctx.fillStyle=`hsl(${(p.r*3)%360} 90% 60%)`; ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s); ctx.restore(); });
+      confetti = confetti.filter(p=>p.y<H+20); if(confetti.length){ requestAnimationFrame(animateConfetti);} else { animating=false; }
+    }
+
+    /* =========================
+       Helpers
+       ========================= */
+    async function saveViewEvent(type, value){
+      try{ await addDoc(collection(db,'views'), { type, value, at: serverTimestamp() }); }catch(e){}
+    }
+    function toast(msg){
+      const el = document.createElement('div');
+      el.textContent = msg; el.style.position='fixed'; el.style.bottom='20px'; el.style.left='50%'; el.style.transform='translateX(-50%)';
+      el.style.background='rgba(255,255,255,.1)'; el.style.border='1px solid rgba(255,255,255,.2)'; el.style.padding='10px 14px'; el.style.borderRadius='12px'; el.style.backdropFilter='blur(8px)'; el.style.zIndex=2000;
+      document.body.appendChild(el); setTimeout(()=>el.remove(), 1800);
+    }
+
+    /* =========================
+       Audience ambience toggle
+       ========================= */
+    const audSwitch = document.getElementById('audSwitch');
+    audSwitch.addEventListener('click', ()=>{
+      audSwitch.classList.toggle('active');
+      if(audSwitch.classList.contains('active')){ crowd.volume=.25; crowd.play(); } else { crowd.pause(); }
+    });
+
+    /* =========================
+       Search & refresh
+       ========================= */
+    document.getElementById('refreshBtn').onclick = ()=>{ fetchMatches(); loadPredictions(); };
+    document.getElementById('searchInput').addEventListener('input', (e)=>{
+      const q = e.target.value.toLowerCase();
+      $$('#cards .card').forEach(card=>{
+        const t = card.textContent.toLowerCase();
+        card.style.display = t.includes(q) ? '' : 'none';
+      });
+    });
+
+    /* =========================
+       Init
+       ========================= */
+    function $$(s){ return Array.from(document.querySelectorAll(s)); }
+    buildTabs();
+    await fetchMatches();
+    await loadHighlights();
+    await loadPredictions();
+
+    // Auto-refresh live tab every 30s (if live)
+    setInterval(()=>{ if(currentState==='live') fetchMatches(); }, 30000);
+
+    // re-render on tab change is handled in handlers
+
+    // initial render (if demo)
+    render();
+  </script>
+</body>
+</html>
